@@ -138,6 +138,7 @@ public:
       signalPassFailure();
     }
   }
+  
 };
 
 } // namespace
