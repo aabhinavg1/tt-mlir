@@ -395,4 +395,21 @@ def TTIRFoldFullToScalar: Pass<"ttir-fold-full-to-scalar", "::mlir::ModuleOp"> {
   let dependentDialects = ["mlir::tt::ttir::TTIRDialect"];
 }
 
+
+def TTIRTileMatmul : Pass<"ttir-tile-matmul", "::mlir::ModuleOp"> {
+  let summary = "Rewrite 2D ttir.matmul into tiled batched matmul + reduction.";
+  let description = [{
+    This pass tiles the contraction dimension of 2D matmul
+    and rewrites it as:
+
+      reshape → batched matmul → sum
+
+    Currently tile size is hardcoded to 32.
+  }];
+
+  let dependentDialects = [
+    "mlir::tt::ttir::TTIRDialect"
+  ];
+}
+
 #endif
