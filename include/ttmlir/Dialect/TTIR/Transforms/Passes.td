@@ -398,13 +398,60 @@ def TTIRFoldFullToScalar: Pass<"ttir-fold-full-to-scalar", "::mlir::ModuleOp"> {
 
 def TTIRTileMatmul : Pass<"ttir-tile-matmul", "::mlir::ModuleOp"> {
   let summary = "Rewrite 2D ttir.matmul into tiled batched matmul + reduction.";
+
   let description = [{
-    This pass tiles the contraction dimension of 2D matmul
-    and rewrites it as:
+This pass rewrites a single 2D `ttir.matmul` by tiling the contraction
+dimension (K) and expressing the computation as:
 
-      reshape → batched matmul → sum
+  reshape → batched matmul → sum
 
-    Currently tile size is hardcoded to 32.
+The transformation is semantic-preserving.
+
+BEFORE:
+-------
+module {
+  func.func @forward(
+    %arg0: tensor<64x128xbf16>,
+    %arg1: tensor<128x96xbf16>
+  ) -> tensor<64x96xbf16> {
+
+    %0 = "ttir.matmul"(%arg0, %arg1)
+      : (tensor<64x128xbf16>, tensor<128x96xbf16>)
+        -> tensor<64x96xbf16>
+
+    return %0 : tensor<64x96xbf16>
+  }
+}
+
+AFTER (tile size = 32):
+----------------------
+module {
+  func.func @forward(
+    %arg0: tensor<64x128xbf16>,
+    %arg1: tensor<128x96xbf16>
+  ) -> tensor<64x96xbf16> {
+
+    %a_tiled = "ttir.reshape"(%arg0)
+      <{shape = [4 : i32, 64 : i32, 32 : i32]}>
+      : (tensor<64x128xbf16>) -> tensor<4x64x32xbf16>
+
+    %b_tiled = "ttir.reshape"(%arg1)
+      <{shape = [4 : i32, 32 : i32, 96 : i32]}>
+      : (tensor<128x96xbf16>) -> tensor<4x32x96xbf16>
+
+    %matmul_tiles = "ttir.matmul"(%a_tiled, %b_tiled)
+      : (tensor<4x64x32xbf16>, tensor<4x32x96xbf16>)
+        -> tensor<4x64x96xbf16>
+
+    %0 = "ttir.sum"(%matmul_tiles)
+      <{dim_arg = [0 : i32], keep_dim = false}>
+      : (tensor<4x64x96xbf16>) -> tensor<64x96xbf16>
+
+    return %0 : tensor<64x96xbf16>
+  }
+}
+
+Currently, the tile size is hardcoded to 32.
   }];
 
   let dependentDialects = [

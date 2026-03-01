@@ -15,6 +15,7 @@ add_mlir_dialect_library(MLIRTTIRTransforms
         Transforms.cpp
         TTIRFusing.cpp
         MultiDeviceTensorAnnotation.cpp
+        TTIRTileMatmul.cpp 
 
         ADDITIONAL_HEADER_DIRS
         ${PROJECT_SOURCE_DIR}/include/ttmlir
